@@ -8,7 +8,7 @@ A GitHub Actions cron job runs every 10 minutes. Each run:
 
 1. Builds the app for iOS Simulator (Release, arm64).
 2. Uploads dSYMs to the backend via a post-build script phase.
-3. Runs 5 crash/relaunch cycles as a UI test:
+3. Runs 2 to 15 crash/relaunch cycles (picked at random) as a UI test:
    - Launches the app, which randomly picks a crash type and triggers it.
    - Relaunches the app, which finds the pending KSCrash report and sends it to the backend.
 4. Each cycle picks a different random crash type, so the backend accumulates varied data over time.

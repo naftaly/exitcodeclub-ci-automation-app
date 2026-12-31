@@ -1,15 +1,18 @@
 import XCTest
 
 final class ExitCodeClubCIAutomationAppUITests: XCTestCase {
-    /// Number of crash/relaunch cycles per CI run (randomized).
-    private let iterations = Int.random(in: 2...40)
+    /// Number of crash/relaunch cycles per CI run (randomized). A cycle takes
+    /// around 80 seconds in CI and the job has a 45 minute budget, so raise the
+    /// upper bound with care.
+    private let iterations = Int.random(in: 2...15)
+
+    /// Cycles that ran to their end, whatever their result.
+    private var completedIterations = 0
 
     private let tag = "[CrashCI]"
 
-    /// Prefix on assertions this test raises deliberately. `XCTExpectFailure`
-    /// below absorbs every issue it is not told to ignore, including our own
-    /// `XCTFail` calls, so failures we want to surface are tagged and matched
-    /// back out.
+    /// Prefix on assertions this test raises deliberately. `record(_:)` below
+    /// drops every other issue, so failures we want to surface are tagged.
     private static let assertionMarker = "[CrashCI-Assert]"
 
     /// Mirrors `CrashAutomationManager.runsFailedMarker`.
@@ -30,20 +33,33 @@ final class ExitCodeClubCIAutomationAppUITests: XCTestCase {
         ]
     }
 
+    /// XCTest reports the app's intentional crashes as failures, at any point
+    /// after they happen. Drop them, since crashes are the entire point of this
+    /// test. XCTExpectFailure is not enough: Xcode 26 still ends the test at the
+    /// first one it absorbs, which skipped the remaining cycles.
+    override func record(_ issue: XCTIssue) {
+        guard issue.compactDescription.contains(Self.assertionMarker) else {
+            log("Ignored issue: \(issue.compactDescription)")
+            return
+        }
+        super.record(issue)
+    }
+
     func testCrashThenRelaunchSendsReports() throws {
-        // XCTest detects intentional app crashes at terminate/teardown and
-        // reports them as failures. Suppress these since crashes are the
-        // entire point of this test.
-        let options = XCTExpectedFailure.Options()
-        options.isStrict = false
-        options.issueMatcher = { !$0.compactDescription.contains(Self.assertionMarker) }
-        XCTExpectFailure("Intentional app crashes are expected", options: options)
+        // Dropped issues can't fail the test, so a run that ends early has to
+        // be caught here or it would pass.
+        addTeardownBlock { [self] in
+            if completedIterations != iterations {
+                XCTFail("\(Self.assertionMarker) Only \(completedIterations) of \(iterations) iterations ran")
+            }
+        }
 
         log("Starting \(iterations) crash/relaunch iterations")
 
         for i in 1...iterations {
             let runID = UUID().uuidString
             let shouldCrash = Bool.random()
+            defer { completedIterations += 1 }
             log("--- Iteration \(i)/\(iterations) (runID: \(runID), crash: \(shouldCrash)) ---")
 
             // 1. Launch normally; either trigger a crash or have the app self-exit cleanly.
