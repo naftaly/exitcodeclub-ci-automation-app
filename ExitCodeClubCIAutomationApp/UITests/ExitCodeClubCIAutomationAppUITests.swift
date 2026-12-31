@@ -232,6 +232,15 @@ final class ExitCodeClubCIAutomationAppUITests: XCTestCase {
                 XCUIDevice.shared.press(.home)
                 Thread.sleep(forTimeInterval: seconds)
                 app.activate()
+                // activate() returns while the app is still animating back in,
+                // and a tap made then misses without raising an error.
+                let hittable = XCTNSPredicateExpectation(
+                    predicate: NSPredicate(format: "isHittable == true"),
+                    object: app.buttons["triggerCrashButton"]
+                )
+                if XCTWaiter().wait(for: [hittable], timeout: 10) != .completed {
+                    log("WARN: app not hittable after returning to the foreground")
+                }
 
             case .idle(let seconds):
                 Thread.sleep(forTimeInterval: seconds)
