@@ -44,6 +44,7 @@ let project = Project(
                 .package(product: "KSCrash", type: .runtime),
                 .package(product: "Recording", type: .runtime),
                 .package(product: "Profiler", type: .runtime),
+                .package(product: "UIMonitor", type: .runtime),
             ]
         ),
         .target(

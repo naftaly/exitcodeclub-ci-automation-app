@@ -7,6 +7,16 @@ import UIKit
 
 private let profileWriteSampleRate: Double = 0.1
 
+private func writeInBackground(_ profile: TimeProfile) {
+    DispatchQueue.global(qos: .utility).async {
+        do {
+            try profile.writeReport()
+        } catch {
+            print("[CrashAutomation] Failed to write profile \(profile.name): \(error)")
+        }
+    }
+}
+
 /// Wires up sampling profiles that piggy-back on the KSCrash report store.
 ///
 /// Two profiles run by default:
@@ -60,9 +70,7 @@ final class ProfilingCoordinator {
 
         guard let profile = TimeProfiler.main.endProfile(id: id) else { return }
         guard Double.random(in: 0..<1) < profileWriteSampleRate else { return }
-        DispatchQueue.global(qos: .utility).async {
-            _ = profile.writeReport()
-        }
+        writeInBackground(profile)
     }
 }
 
@@ -116,11 +124,16 @@ final class HangProfiler: @unchecked Sendable {
                     if let profile = profiler.endProfile(id: id) {
                         if profile.durationNs > 500_000_000,
                            Double.random(in: 0..<1) < profileWriteSampleRate {
-                            DispatchQueue.global(qos: .utility).async {
-                                _ = profile.writeReport()
-                            }
+                            writeInBackground(profile)
                         }
                     }
+                    currentProfileID = nil
+                }
+            case .failed:
+                // KSCrash could not record this hang and sends no `ended` for
+                // it, so stop sampling here and drop the profile.
+                if let id = currentProfileID {
+                    _ = profiler.endProfile(id: id)
                     currentProfileID = nil
                 }
             case .updated:

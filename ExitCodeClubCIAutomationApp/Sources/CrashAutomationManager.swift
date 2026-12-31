@@ -1,5 +1,6 @@
 import Foundation
 import KSCrash
+import KSCrashUIMonitor
 import CrashGeneratorsObjC
 
 enum CrashType: String, CaseIterable {
@@ -376,6 +377,8 @@ final class CrashAutomationManager: ObservableObject {
         config.reportsResolvedHangs = true
         config.maxReportCount = 50
         config.maxRunSummaryCount = 50
+        // Battery and protected data state on reports come from this monitor.
+        config.plugins = [UIMonitor.plugin()]
 
         do {
             try KSCrash.shared.install(config)
